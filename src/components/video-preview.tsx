@@ -5,13 +5,16 @@ import {
   useVideoComposition,
 } from "@/data/queries";
 import {
+  DEFAULT_TEXT_PROPERTIES,
   type MediaItem,
   PROJECT_PLACEHOLDER,
   TRACK_TYPE_ORDER,
+  type TextOverlayProperties,
   type VideoKeyFrame,
   type VideoProject,
   type VideoTrack,
 } from "@/data/schema";
+import { AnimatedTextOverlay } from "./remotion/text-overlay";
 import { useProjectId, useVideoProjectStore } from "@/data/store";
 import { cn, resolveDuration, resolveMediaUrl } from "@/lib/utils";
 import { Player, type PlayerRef } from "@remotion/player";
@@ -109,6 +112,13 @@ const MainComposition: React.FC<VideoCompositionProps> = ({
               mediaItems={mediaItems}
             />
           )}
+          {track.type === "text" && (
+            <TextTrackSequence
+              track={track}
+              frames={frames[track.id] || []}
+              mediaItems={mediaItems}
+            />
+          )}
         </Sequence>
       ))}
     </AbsoluteFill>
@@ -183,6 +193,67 @@ const AudioTrackSequence: React.FC<TrackSequenceProps> = ({
         );
       })}
     </>
+  );
+};
+
+function convertLegacyStyle(
+  style: Record<string, any> | undefined,
+  text: string,
+): TextOverlayProperties {
+  if (!style) return { ...DEFAULT_TEXT_PROPERTIES, text };
+  return {
+    ...DEFAULT_TEXT_PROPERTIES,
+    text,
+    fontFamily: style.fontFamily || DEFAULT_TEXT_PROPERTIES.fontFamily,
+    fontSize: Number.parseInt(style.fontSize) || DEFAULT_TEXT_PROPERTIES.fontSize,
+    fontWeight: style.fontWeight || DEFAULT_TEXT_PROPERTIES.fontWeight,
+    color: style.color || DEFAULT_TEXT_PROPERTIES.color,
+    textAlign: style.textAlign || DEFAULT_TEXT_PROPERTIES.textAlign,
+    letterSpacing: style.letterSpacing || DEFAULT_TEXT_PROPERTIES.letterSpacing,
+    textTransform: style.textTransform || DEFAULT_TEXT_PROPERTIES.textTransform,
+    textShadow: style.textShadow || DEFAULT_TEXT_PROPERTIES.textShadow,
+  };
+}
+
+const TextTrackSequence: React.FC<TrackSequenceProps> = ({
+  frames,
+  mediaItems,
+}) => {
+  return (
+    <AbsoluteFill>
+      {frames.map((frame) => {
+        const media = mediaItems[frame.data.mediaId];
+        if (!media) return null;
+
+        const text =
+          frame.data.type === "text"
+            ? frame.data.text
+            : media.input?.text || "Text";
+        const duration = frame.duration || resolveDuration(media) || 5000;
+        const durationInFrames = Math.floor(duration / (1000 / FPS));
+
+        // Use new textProperties if available, fall back to legacy style
+        const textProperties: TextOverlayProperties =
+          frame.data.type === "text" && frame.data.textProperties
+            ? { ...frame.data.textProperties, text }
+            : media.metadata?.textProperties
+              ? { ...media.metadata.textProperties, text }
+              : convertLegacyStyle(media.metadata?.style, text);
+
+        return (
+          <Sequence
+            key={frame.id}
+            from={Math.floor(frame.timestamp / (1000 / FPS))}
+            durationInFrames={durationInFrames}
+          >
+            <AnimatedTextOverlay
+              properties={textProperties}
+              durationInFrames={durationInFrames}
+            />
+          </Sequence>
+        );
+      })}
+    </AbsoluteFill>
   );
 };
 

@@ -2,9 +2,18 @@
 
 import { createFalClient } from "@fal-ai/client";
 
+const customKeyEnabled = Boolean(process.env.NEXT_PUBLIC_CUSTOM_KEY);
+
 export const fal = createFalClient({
-  credentials: () => localStorage?.getItem("falKey") as string,
   proxyUrl: "/api/fal",
+  ...(customKeyEnabled
+    ? {
+        credentials: () => {
+          if (typeof localStorage === "undefined") return undefined;
+          return localStorage.getItem("falKey") ?? undefined;
+        },
+      }
+    : {}),
 });
 
 export type InputAsset =

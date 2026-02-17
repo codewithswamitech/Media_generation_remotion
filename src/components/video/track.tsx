@@ -190,7 +190,10 @@ export function VideoTrackView({
     return undefined;
   }, [media, mediaUrl]);
 
-  const label = media.mediaType ?? "unknown";
+  const label =
+    media.mediaType === "text"
+      ? (media.input?.text as string)
+      : media.mediaType ?? "unknown";
 
   const trackRef = useRef<HTMLDivElement>(null);
 
@@ -211,8 +214,8 @@ export function VideoTrackView({
       : 0;
     const rightBound = nextTrack
       ? nextTrack.getBoundingClientRect().left -
-        (timelineRect?.left || 0) -
-        trackRect.width
+      (timelineRect?.left || 0) -
+      trackRect.width
       : timelineRect.width - trackRect.width;
 
     return {
@@ -332,6 +335,7 @@ export function VideoTrackView({
             "bg-sky-600": track.type === "video",
             "bg-teal-500": track.type === "music",
             "bg-indigo-500": track.type === "voiceover",
+            "bg-orange-500": track.type === "text",
           },
         )}
       >
@@ -365,9 +369,9 @@ export function VideoTrackView({
           style={
             imageUrl
               ? {
-                  background: `url(${imageUrl})`,
-                  backgroundSize: "auto 100%",
-                }
+                background: `url(${imageUrl})`,
+                backgroundSize: "auto 100%",
+              }
               : undefined
           }
         >

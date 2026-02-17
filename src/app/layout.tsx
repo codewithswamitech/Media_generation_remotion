@@ -3,8 +3,8 @@ import { Analytics } from "@vercel/analytics/react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AI Video Developer Starter Kit | fal.ai",
-  description: "Open-source AI video editor built for developers.",
+  title: "Bajaj AI Studio | Create AI Videos",
+  description: "Professional AI video editor built for modern creators.",
 };
 
 export default function RootLayout({

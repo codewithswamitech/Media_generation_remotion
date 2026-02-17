@@ -226,8 +226,8 @@ export function MediaGallerySheet({
               )}
               {(selectedMedia.mediaType === "music" ||
                 selectedMedia.mediaType === "voiceover") && (
-                <AudioPlayer media={selectedMedia} />
-              )}
+                  <AudioPlayer media={selectedMedia} />
+                )}
             </>
           )}
           <style jsx>{`
@@ -308,16 +308,10 @@ export function MediaGallerySheet({
             <div className="flex-1 flex flex-col gap-2 justify-end">
               <MediaPropertyItem label="Media URL" value={mediaUrl ?? "n/a"} />
               <MediaPropertyItem
-                label="Model (fal endpoint)"
+                label="Model"
                 value={selectedMedia.endpointId ?? "n/a"}
               >
-                <a
-                  href={`https://fal.ai/models/${selectedMedia.endpointId}`}
-                  target="_blank"
-                  className="underline underline-offset-4 decoration-muted-foreground/70 decoration-dotted"
-                >
-                  <code>{selectedMedia.endpointId}</code>
-                </a>
+                <code>{selectedMedia.endpointId}</code>
               </MediaPropertyItem>
               <MediaPropertyItem
                 label="Status"

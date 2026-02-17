@@ -37,11 +37,11 @@ export function KeyDialog({ onOpenChange, open, ...props }: KeyDialogProps) {
         </DialogHeader>
         <div className="flex flex-col flex-1 gap-8">
           <h2 className="text-lg font-semibold flex flex-row gap-2">
-            Save your own FAL Key
+            Save your API Key
           </h2>
           <div className="flex flex-col gap-4">
             <Input
-              placeholder="Your FAL Key"
+              placeholder="Your API Key"
               value={falKey}
               onChange={(e) => setFalKey(e.target.value)}
             />
@@ -53,14 +53,7 @@ export function KeyDialog({ onOpenChange, open, ...props }: KeyDialogProps) {
 
         <DialogFooter>
           <p className="text-muted-foreground text-sm mt-4 w-full text-center">
-            You can get your FAL Key from{" "}
-            <a
-              className="underline underline-offset-2 decoration-foreground/50 text-foreground"
-              href="https://fal.ai/dashboard/keys"
-            >
-              here
-            </a>
-            .
+            Contact support for your API key.
           </p>
         </DialogFooter>
       </DialogContent>

@@ -15,6 +15,7 @@ import {
   MicIcon,
   MusicIcon,
   LoaderCircleIcon,
+  TypeIcon,
   VideoIcon,
   ArrowLeft,
   TrashIcon,
@@ -56,6 +57,40 @@ import { LoadingIcon } from "./ui/icons";
 import { getMediaMetadata } from "@/lib/ffmpeg";
 import CameraMovement from "./camera-control";
 import VideoFrameSelector from "./video-frame-selector";
+import { TextOverlayEditor } from "./text-overlay-editor";
+import {
+  DEFAULT_TEXT_PROPERTIES,
+  type TextOverlayProperties,
+} from "@/data/schema";
+
+const TEXT_STYLES = {
+  classic: {
+    color: "white",
+    fontSize: "80px",
+    fontWeight: "bold",
+    textAlign: "center",
+    fontFamily: "Inter, sans-serif",
+    textShadow: "0 2px 4px rgba(0,0,0,0.5)",
+  },
+  neon: {
+    color: "#4ade80",
+    fontSize: "80px",
+    fontWeight: "bold",
+    textAlign: "center",
+    fontFamily: "Courier New, monospace",
+    textShadow: "0 0 10px #4ade80, 0 0 20px #4ade80",
+  },
+  cinematic: {
+    color: "#f3f4f6",
+    fontSize: "60px",
+    letterSpacing: "0.2em",
+    fontWeight: "300",
+    textAlign: "center",
+    fontFamily: "Times New Roman, serif",
+    textShadow: "0 2px 10px rgba(0,0,0,0.8)",
+    textTransform: "uppercase",
+  },
+};
 
 type ModelEndpointPickerProps = {
   mediaType: string;
@@ -129,7 +164,7 @@ export default function RightPanel({
   const enhance = useMutation({
     mutationFn: async () => {
       return enhancePrompt(generateData.prompt, {
-        type: mediaType,
+        type: mediaType as any,
         project,
       });
     },
@@ -248,13 +283,13 @@ export default function RightPanel({
   const extraInput =
     endpointId === "fal-ai/f5-tts"
       ? {
-          gen_text: generateData.prompt,
-          ref_audio_url:
-            "https://github.com/SWivid/F5-TTS/raw/21900ba97d5020a5a70bcc9a0575dc7dec5021cb/tests/ref_audio/test_en_1_ref_short.wav",
-          ref_text: "Some call me nature, others call me mother nature.",
-          model_type: "F5-TTS",
-          remove_silence: true,
-        }
+        gen_text: generateData.prompt,
+        ref_audio_url:
+          "https://github.com/SWivid/F5-TTS/raw/21900ba97d5020a5a70bcc9a0575dc7dec5021cb/tests/ref_audio/test_en_1_ref_short.wav",
+        ref_text: "Some call me nature, others call me mother nature.",
+        model_type: "F5-TTS",
+        remove_silence: true,
+      }
       : {};
   const createJob = useJobCreator({
     projectId,
@@ -262,7 +297,7 @@ export default function RightPanel({
       generateData.image && mediaType === "video"
         ? `${endpointId}/image-to-video`
         : endpointId,
-    mediaType,
+    mediaType: mediaType as any,
     input: {
       ...(endpoint?.initialInput || {}),
       ...mapInputKey(input, endpoint?.inputMap || {}),
@@ -270,7 +305,52 @@ export default function RightPanel({
     },
   });
 
+  const [textProperties, setTextProperties] = useState<TextOverlayProperties>({
+    ...DEFAULT_TEXT_PROPERTIES,
+    text: "",
+  });
+
+  // Sync text from prompt field to textProperties when in text mode
+  useEffect(() => {
+    if (mediaType === "text" && generateData.prompt !== textProperties.text) {
+      setTextProperties((prev) => ({ ...prev, text: generateData.prompt }));
+    }
+  }, [generateData.prompt, mediaType]);
+
   const handleOnGenerate = async () => {
+    if (mediaType === "text") {
+      const textProps = { ...textProperties, text: textProperties.text || generateData.prompt };
+      const data: Omit<MediaItem, "id"> = {
+        projectId,
+        kind: "generated",
+        createdAt: Date.now(),
+        mediaType: "text",
+        status: "completed",
+        endpointId: "local",
+        requestId: "local",
+        input: {
+          text: textProps.text,
+        },
+        metadata: {
+          textProperties: textProps,
+          // Keep legacy style for backward compat
+          style:
+            TEXT_STYLES[generateData.style as keyof typeof TEXT_STYLES] ||
+            TEXT_STYLES.classic,
+        },
+      };
+      await db.media.create(data);
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.projectMediaItems(projectId),
+      });
+      handleOnOpenChange(false);
+      toast({
+        title: "Text Created",
+        description: "Text asset added to gallery.",
+      });
+      return;
+    }
+
     await createJob.mutateAsync({} as any, {
       onSuccess: async () => {
         if (!createJob.isError) {
@@ -444,25 +524,49 @@ export default function RightPanel({
               <MusicIcon className="w-4 h-4 opacity-50" />
               <span className="text-[10px]">Music</span>
             </Button>
+            <Button
+              variant="ghost"
+              onClick={() => handleMediaTypeChange("text")}
+              className={cn(
+                mediaType === "text" && "bg-white/10",
+                "h-14 flex flex-col justify-center w-1/4 rounded-md gap-2 items-center",
+              )}
+            >
+              <TypeIcon className="w-4 h-4 opacity-50" />
+              <span className="text-[10px]">Text</span>
+            </Button>
           </div>
-          <div className="flex flex-col gap-2 mt-2 justify-start font-medium text-base">
-            <div className="text-muted-foreground">Using</div>
-            <ModelEndpointPicker
-              mediaType={mediaType}
-              value={endpointId}
-              onValueChange={(endpointId) => {
-                resetGenerateData();
-                setEndpointId(endpointId);
+          {mediaType !== "text" && (
+            <div className="flex flex-col gap-2 mt-2 justify-start font-medium text-base">
+              <div className="text-muted-foreground">Using</div>
+              <ModelEndpointPicker
+                mediaType={mediaType}
+                value={endpointId}
+                onValueChange={(endpointId) => {
+                  resetGenerateData();
+                  setEndpointId(endpointId);
 
-                const endpoint = AVAILABLE_ENDPOINTS.find(
-                  (endpoint) => endpoint.endpointId === endpointId,
-                );
+                  const endpoint = AVAILABLE_ENDPOINTS.find(
+                    (endpoint) => endpoint.endpointId === endpointId,
+                  );
 
-                const initialInput = endpoint?.initialInput || {};
-                setGenerateData({ ...initialInput });
-              }}
-            />
-          </div>
+                  const initialInput = endpoint?.initialInput || {};
+                  setGenerateData({ ...initialInput });
+                }}
+              />
+            </div>
+          )}
+          {mediaType === "text" && (
+            <div className="flex flex-col gap-2 mt-2 justify-start font-medium text-base">
+              <TextOverlayEditor
+                properties={textProperties}
+                onChange={(props) => {
+                  setTextProperties(props);
+                  setGenerateData({ prompt: props.text });
+                }}
+              />
+            </div>
+          )}
         </div>
         <div className="flex flex-col gap-2 relative">
           {endpoint?.inputAsset?.map((asset, index) => (
@@ -484,74 +588,74 @@ export default function RightPanel({
                 </div>
                 {(tab === "generation" ||
                   tab !== `asset-${getAssetType(asset)}`) && (
-                  <>
-                    {!generateData[getAssetKey(asset)] && (
-                      <div className="flex flex-col gap-2 justify-between">
-                        <Button
-                          variant="ghost"
-                          onClick={() => {
-                            setTab(`asset-${getAssetType(asset)}`);
-                            setAssetMediaType(getAssetType(asset) ?? "all");
-                          }}
-                          className="cursor-pointer min-h-[30px] flex flex-col items-center justify-center border border-dashed border-border rounded-md px-4"
-                        >
-                          <span className="text-muted-foreground text-xs text-center text-nowrap">
-                            Select
-                          </span>
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={isUploading}
-                          className="cursor-pointer min-h-[30px] flex flex-col items-center justify-center border border-dashed border-border rounded-md px-4"
-                          asChild
-                        >
-                          <label htmlFor="assetUploadButton">
-                            <Input
-                              id="assetUploadButton"
-                              type="file"
-                              className="hidden"
-                              onChange={handleFileUpload}
-                              multiple={false}
-                              disabled={isUploading}
-                              accept="image/*,audio/*,video/*"
-                            />
-                            {isUploading ? (
-                              <LoaderCircleIcon className="w-4 h-4 opacity-50 animate-spin" />
-                            ) : (
-                              <span className="text-muted-foreground text-xs text-center text-nowrap">
-                                Upload
-                              </span>
-                            )}
-                          </label>
-                        </Button>
-                      </div>
-                    )}
-                    {generateData[getAssetKey(asset)] && (
-                      <div className="cursor-pointer overflow-hidden relative w-full flex flex-col items-center justify-center border border-dashed border-border rounded-md">
-                        <WithTooltip tooltip="Remove media">
-                          <button
-                            type="button"
-                            className="p-1 rounded hover:bg-black/50 absolute top-1 z-50 bg-black/80 right-1 group-hover:text-white"
-                            onClick={() =>
-                              setGenerateData({
-                                [getAssetKey(asset)]: undefined,
-                              })
-                            }
+                    <>
+                      {!generateData[getAssetKey(asset)] && (
+                        <div className="flex flex-col gap-2 justify-between">
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              setTab(`asset-${getAssetType(asset)}`);
+                              setAssetMediaType(getAssetType(asset) ?? "all");
+                            }}
+                            className="cursor-pointer min-h-[30px] flex flex-col items-center justify-center border border-dashed border-border rounded-md px-4"
                           >
-                            <TrashIcon className="w-3 h-3 stroke-2" />
-                          </button>
-                        </WithTooltip>
-                        {generateData[getAssetKey(asset)] && (
-                          <SelectedAssetPreview
-                            asset={asset}
-                            data={generateData}
-                          />
-                        )}
-                      </div>
-                    )}
-                  </>
-                )}
+                            <span className="text-muted-foreground text-xs text-center text-nowrap">
+                              Select
+                            </span>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={isUploading}
+                            className="cursor-pointer min-h-[30px] flex flex-col items-center justify-center border border-dashed border-border rounded-md px-4"
+                            asChild
+                          >
+                            <label htmlFor="assetUploadButton">
+                              <Input
+                                id="assetUploadButton"
+                                type="file"
+                                className="hidden"
+                                onChange={handleFileUpload}
+                                multiple={false}
+                                disabled={isUploading}
+                                accept="image/*,audio/*,video/*"
+                              />
+                              {isUploading ? (
+                                <LoaderCircleIcon className="w-4 h-4 opacity-50 animate-spin" />
+                              ) : (
+                                <span className="text-muted-foreground text-xs text-center text-nowrap">
+                                  Upload
+                                </span>
+                              )}
+                            </label>
+                          </Button>
+                        </div>
+                      )}
+                      {generateData[getAssetKey(asset)] && (
+                        <div className="cursor-pointer overflow-hidden relative w-full flex flex-col items-center justify-center border border-dashed border-border rounded-md">
+                          <WithTooltip tooltip="Remove media">
+                            <button
+                              type="button"
+                              className="p-1 rounded hover:bg-black/50 absolute top-1 z-50 bg-black/80 right-1 group-hover:text-white"
+                              onClick={() =>
+                                setGenerateData({
+                                  [getAssetKey(asset)]: undefined,
+                                })
+                              }
+                            >
+                              <TrashIcon className="w-3 h-3 stroke-2" />
+                            </button>
+                          </WithTooltip>
+                          {generateData[getAssetKey(asset)] && (
+                            <SelectedAssetPreview
+                              asset={asset}
+                              data={generateData}
+                            />
+                          )}
+                        </div>
+                      )}
+                    </>
+                  )}
                 {tab === `asset-${getAssetType(asset)}` && (
                   <div className="flex items-center gap-2 flex-wrap overflow-y-auto max-h-80 divide-y divide-border">
                     {mediaItems
@@ -579,7 +683,7 @@ export default function RightPanel({
               </div>
             </div>
           ))}
-          {endpoint?.prompt !== false && (
+          {endpoint?.prompt !== false && mediaType !== "text" && (
             <div className="relative bg-border rounded-lg pb-10 placeholder:text-base w-full  resize-none">
               <Textarea
                 className="text-base shadow-none focus:!ring-0 placeholder:text-base w-full h-32 resize-none"
@@ -628,9 +732,9 @@ export default function RightPanel({
                   setGenerateData({
                     advanced_camera_control: val
                       ? {
-                          movement_value: val.value,
-                          movement_type: val.movement,
-                        }
+                        movement_value: val.value,
+                        movement_type: val.movement,
+                      }
                       : undefined,
                   })
                 }
@@ -684,13 +788,13 @@ export default function RightPanel({
   );
 }
 
-const SelectedAssetPreview = ({
+function SelectedAssetPreview({
   data,
   asset,
 }: {
   data: GenerateData;
   asset: InputAsset;
-}) => {
+}) {
   const assetType = getAssetType(asset);
   const assetKey = getAssetKey(asset);
 
@@ -732,4 +836,4 @@ const SelectedAssetPreview = ({
       )}
     </>
   );
-};
+}

@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Github } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { LaptopMockup } from "@/components/ui/landing-laptop-mockup";
 import Image from "next/image";
 import Link from "next/link";
@@ -10,41 +10,32 @@ export default function Hero() {
       <div className="container mx-auto px-4">
         <div className="text-center mb-16">
           <div className="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-3 py-1 text-sm mb-8">
-            <span className="text-gray-400">Now Open Source</span>
+            <span className="text-blue-400">Professional Video Suite</span>
             <span className="ml-3 h-4 w-px bg-white/20" />
             <a
-              href="https://github.com/fal-ai-community/video-starter-kit"
-              className="ml-3 flex items-center text-white hover:text-gray-300"
+              href="#"
+              className="ml-3 flex items-center text-white hover:text-blue-300"
             >
-              Star on GitHub <ArrowRight className="ml-1 h-4 w-4" />
+              Get Started <ArrowRight className="ml-1 h-4 w-4" />
             </a>
           </div>
 
-          <h1 className="text-4xl md:text-6xl font-bold tracking-tight mb-8 bg-gradient-to-r from-white to-gray-500 bg-clip-text text-transparent">
-            AI Video Developer
-            <br />
-            Starter Kit
+          <h1 className="text-4xl md:text-6xl font-bold tracking-tight mb-8 bg-gradient-to-r from-blue-400 to-teal-200 bg-clip-text text-transparent">
+            Bajaj AI Studio
           </h1>
 
           <p className="text-gray-400 text-lg md:text-xl max-w-2xl mx-auto mb-12">
-            A powerful, open-source AI video editor built for creators. Create
-            stunning videos with our intuitive tools, or develop your own AI
-            video product using our kit.
+            Create stunning videos in seconds with our powerful AI tools.
+            Designed for professionals who demand excellence.
           </p>
 
           <div className="flex flex-col md:flex-row items-center justify-center gap-4 mb-16">
             <Link href="/app">
               <Button
                 size="lg"
-                className="bg-white text-black hover:bg-gray-200 min-w-[200px]"
+                className="bg-blue-600 text-white hover:bg-blue-700 min-w-[200px] border-none"
               >
-                Try it now
-              </Button>
-            </Link>
-            <Link href="https://github.com/fal-ai-community/video-starter-kit">
-              <Button size="lg" variant="outline" className="min-w-[200px]">
-                <Github className="mr-2 h-5 w-5" />
-                Star on GitHub
+                Create New Project
               </Button>
             </Link>
           </div>
@@ -58,7 +49,7 @@ export default function Hero() {
               src="/screenshot.webp?height=800&width=1200"
               width={1200}
               height={800}
-              alt="Video Starter Kit interface"
+              alt="Bajaj AI Studio interface"
               className="w-full h-auto"
               priority
             />
